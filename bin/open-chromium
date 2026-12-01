@@ -191,24 +191,27 @@ function findCachedWindowInProfile(app, mode, profileKey) {
   return target.id();
 }
 
-// Raise the target window.  When a concrete title is requested, do not fall
-// back to app-level activation because that can foreground a different window.
 function activateWindowById(app, id, preferredTitle) {
   const window = app.windows.byId(id);
-  if (!window) {
+  if (!window.exists()) {
     console.log("window is gone!");
     return false;
   }
   const title = preferredTitle || window.title();
-  const raised = raiseWindowByTitle(app.name(), title);
-  if (!raised) {
-    if (preferredTitle) {
-      console.log("window raise failed");
-      return false;
-    }
-    app.activate();
+  if (title && raiseWindowByTitle(app.name(), title) && window.index() === 1) {
+    return true;
   }
-  return true;
+
+  // Chromium and Accessibility can report different titles for the same window.
+  if (window.minimized()) window.minimized = false;
+  window.index = 1;
+  ObjC.import("AppKit");
+  const browser = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(
+    app.id(),
+  ).firstObject;
+  if (browser.activateWithOptions(0) && window.index() === 1) return true;
+  console.log("window raise failed");
+  return false;
 }
 
 function raiseWindowByTitle(appName, title) {
@@ -398,7 +401,7 @@ function findWindowIdByTitleExcludingInProfile(
     if (entry && entry.profileKey && entry.profileKey !== profileKey) continue;
     if (cacheExcludesProfile(entry, profileKey)) continue;
 
-    activateWindowById(app, window.id());
+    if (!activateWindowById(app, window.id())) continue;
     delay(0.05);
     if (selection.isSelected()) {
       setCachedWindowProfile(cache, app, pid, window.id(), profileKey, now);
@@ -679,11 +682,11 @@ function openUrl(
     // Resolve -w to a concrete window id so we can target that one window
     // for raising via macwin-cli without disturbing other windows.
     if (targetId == null) {
-      targetId = selectedProfileWindowId;
+      targetId = windowName
+        ? findWindowIdByTitle(app, windowName)
+        : selectedProfileWindowId;
     }
-    if (windowName && targetId == null) {
-      targetId = findWindowIdByTitle(app, windowName);
-    } else if (excludeWindowName != null) {
+    if (excludeWindowName != null) {
       // `-w '!Name'`: reuse any window other than the named one, falling back
       // to a freshly made window when every open window carries that title.
       const selectedWindow = windowById(app, selectedProfileWindowId);

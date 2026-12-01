@@ -27,7 +27,7 @@ Keep the three scripts (`open-browser`, `open-chromium`, `chromium-profile`) in 
 - `jq` on `PATH` — used by `open-browser` to read each browser's `Local State`.  Install via `brew install jq`.
 - Ruby — used by `chromium-profile`.  The system Ruby works.
 - `leveldb` — only needed when resolving Microsoft Edge workspaces by name.  Install via `brew install leveldb`.
-- [`macwin-cli`](https://github.com/knu/macwin) — optional.  When present, `open-chromium` uses it to raise a single window by title without disturbing the rest of the browser's window stack.  Without it, the script falls back to raising the whole application.
+- [`macwin-cli`](https://github.com/knu/macwin) — optional, used to raise a single window by title.
 
 ## Usage
 
@@ -136,7 +136,7 @@ Same flags as `open-browser`, except `-a` takes a single application name.
 
 - Profile selection drives the browser's Profiles menu via System Events, so it works even when a browser does not expose `--profile-directory` on relaunch.
 - When `-p` is combined with `-w '!Name'`, `open-chromium` checks candidate windows against the Profiles menu and caches `pid` + window id → profile mappings for 6 hours to avoid repeatedly cycling through windows.
-- When `macwin-cli` is available, the target window is raised by title without disturbing the rest of the application's window stack.  Without it, `open-chromium` falls back to app-level activation.
+- When `macwin-cli` is available, it raises the target window by title.  If the title is empty or the target did not come forward, `open-chromium` moves that window to the front by ID and activates the browser.
 - Edge workspaces are resolved from the profile's `Sync Data/LevelDB`.  If Edge is running and holds the database lock, `chromium-profile` snapshots the LevelDB files to a temporary directory and opens that copy.
 
 ## Author
